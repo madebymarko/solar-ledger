@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Zap, Gauge, Wallet, Sun, ArrowRight } from "lucide-react";
+import { Zap, Gauge, Wallet, Sun, ArrowRight, AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/StatCard";
 import { Money } from "@/components/CurrencyContext";
 import { StatusBadge } from "@/components/StatusBadge";
-import { ConsumptionBarChart, PowerLineChart } from "@/components/charts";
+import { ConsumptionBarChart, PowerLineChart, MetricBarChart } from "@/components/charts";
 import { NotificationList } from "@/components/NotificationList";
 import { requireTenant } from "@/lib/session";
 import { getMeter } from "@/data/meters";
@@ -16,23 +16,43 @@ import { bucketConsumption } from "@/lib/aggregation";
 import { runningChargesForTenant, siteSolarFraction } from "@/lib/metrics";
 import { NOW } from "@/lib/constants";
 import { formatKwh, formatPower, relativeTime, formatDate, formatMoney } from "@/lib/format";
+import { isDeyeMeter, loadDeyeMetrics } from "@/lib/deye";
 
 export default async function TenantHome() {
   const { tenant } = await requireTenant();
+  // Live Deye feed for this meter, or null for seeded tenants / API failure.
+  const deye = isDeyeMeter(tenant.meterId) ? await loadDeyeMetrics() : null;
+  // Deye-backed meter with no live data: the seed generator has nothing for it,
+  // so every figure below would read 0 and look like genuine zero usage.
+  const feedDown = isDeyeMeter(tenant.meterId) && !deye;
   const meter = getMeter(tenant.meterId)!;
   const tariff = getTariff(tenant.tariffId)!;
   const running = runningChargesForTenant(tenant.id);
   const arrears = arrearsForTenant(tenant.id);
 
-  const today = bucketConsumption(tenant.meterId, new Date(NOW.getTime() - 24 * 3600000), NOW, "hour");
+  const today =
+    deye?.consumption.hour ??
+    bucketConsumption(tenant.meterId, new Date(NOW.getTime() - 24 * 3600000), NOW, "hour");
   const todayKwh = today.reduce((a, b) => a + b.kwh, 0);
   const recent = getReadingsInRange(tenant.meterId, new Date(NOW.getTime() - 12 * 3600000), NOW).map((r) => ({
     label: new Date(r.timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
     power: r.activePowerW,
   }));
-  const latestPower = recent.length ? recent[recent.length - 1].power : 0;
+  const latestPower = deye
+    ? (deye.snapshot.consumptionW ?? 0)
+    : recent.length
+      ? recent[recent.length - 1].power
+      : 0;
 
-  const fraction = siteSolarFraction();
+  // Seeded tenants share the site-wide solar fraction; a live tenant's split is
+  // measured directly at their own inverter.
+  const monthSplit = deye?.split.month;
+  const deyeLoad = monthSplit ? monthSplit.solar + monthSplit.grid : 0;
+  const fraction = monthSplit
+    ? deyeLoad > 0
+      ? monthSplit.solar / deyeLoad
+      : 0
+    : siteSolarFraction();
   const invoices = invoicesForTenant(tenant.id);
   const latestInvoice = invoices[0];
   const notes = notificationsForTenant(tenant.id).slice(0, 3);
@@ -47,6 +67,16 @@ export default async function TenantHome() {
         <StatCard label="Live power" value={formatPower(latestPower)} sub={meter.status === "stale" ? "Feed stale" : `Updated ${relativeTime(meter.lastReadingAt, NOW)}`} icon={<Zap size={18} />} accent="sky" />
         <StatCard label="Solar share" value={`~${Math.round(fraction * 100)}%`} sub="Of site load (30d)" icon={<Sun size={18} />} accent="brand" />
       </div>
+
+      {feedDown && (
+        <div className="mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />
+          <p className="text-sm text-amber-800">
+            We can&apos;t reach your inverter&apos;s cloud service right now, so the figures below
+            aren&apos;t current. They&apos;ll update automatically once the connection returns.
+          </p>
+        </div>
+      )}
 
       {arrears > 0 && (
         <div className="mt-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
@@ -63,8 +93,17 @@ export default async function TenantHome() {
           <ConsumptionBarChart data={today} />
         </div>
         <div className="card p-4">
-          <h2 className="mb-3 font-semibold text-ink-900">Power draw (last 12h)</h2>
-          <PowerLineChart data={recent} />
+          {deye ? (
+            <>
+              <h2 className="mb-3 font-semibold text-ink-900">Solar produced today</h2>
+              <MetricBarChart data={deye.production.hour} color="#f59e0b" name="Production" />
+            </>
+          ) : (
+            <>
+              <h2 className="mb-3 font-semibold text-ink-900">Power draw (last 12h)</h2>
+              <PowerLineChart data={recent} />
+            </>
+          )}
         </div>
       </div>
 

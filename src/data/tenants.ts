@@ -9,6 +9,9 @@ export const tenants: Tenant[] = [
   { id: "tenant-6", unit: "Unit 3B", name: "Nyasha Marufu", email: "nyasha@solarledger.test", phone: "+263 77 100 0006", propertyId: "prop-1", meterId: "M-1006", tariffId: "tariff-flat-2026", status: "active", moveInDate: "2025-05-01" },
   { id: "tenant-7", unit: "Unit 4A", name: "Kuda Zhou", email: "kuda@solarledger.test", phone: "+263 77 100 0007", propertyId: "prop-1", meterId: "M-1007", tariffId: "tariff-stepped-2026", status: "active", moveInDate: "2025-05-15" },
   { id: "tenant-8", unit: "Unit 4B", name: "Anesu Phiri", email: "anesu@solarledger.test", phone: "+263 77 100 0008", propertyId: "prop-1", meterId: "M-1008", tariffId: "tariff-flat-2026", status: "suspended", moveInDate: "2025-06-01" },
+  // Live feed — this unit's readings come from the Deye Cloud API, not the seed
+  // generator. See src/lib/deye/config.ts for the meter-to-station binding.
+  { id: "tenant-9", unit: "Unit 5A", name: "Simon Chiutsi", email: "simon@solarledger.test", phone: "+263 77 100 0009", propertyId: "prop-1", meterId: "M-1009", tariffId: "tariff-flat-2026", status: "active", moveInDate: "2026-01-20" },
 ];
 
 export function getTenant(id: string): Tenant | undefined {

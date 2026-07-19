@@ -67,24 +67,108 @@ const GRAINS: { key: keyof UsageSeries; label: string }[] = [
   { key: "month", label: "Monthly" },
 ];
 
+function GrainPicker({
+  grain,
+  onChange,
+}: {
+  grain: keyof UsageSeries;
+  onChange: (g: keyof UsageSeries) => void;
+}) {
+  return (
+    <div className="mb-3 inline-flex rounded-lg border border-ink-300 bg-white p-0.5 text-xs font-medium">
+      {GRAINS.map((g) => (
+        <button
+          key={g.key}
+          onClick={() => onChange(g.key)}
+          className={`rounded-md px-3 py-1.5 transition-colors ${
+            grain === g.key ? "bg-brand-600 text-white" : "text-ink-600 hover:bg-ink-50"
+          }`}
+        >
+          {g.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function UsageExplorer({ series }: { series: UsageSeries }) {
   const [grain, setGrain] = useState<keyof UsageSeries>("day");
   return (
     <div>
-      <div className="mb-3 inline-flex rounded-lg border border-ink-300 bg-white p-0.5 text-xs font-medium">
-        {GRAINS.map((g) => (
-          <button
-            key={g.key}
-            onClick={() => setGrain(g.key)}
-            className={`rounded-md px-3 py-1.5 transition-colors ${
-              grain === g.key ? "bg-brand-600 text-white" : "text-ink-600 hover:bg-ink-50"
-            }`}
-          >
-            {g.label}
-          </button>
-        ))}
-      </div>
+      <GrainPicker grain={grain} onChange={setGrain} />
       <ConsumptionBarChart data={series[grain]} />
+    </div>
+  );
+}
+
+/**
+ * Generic bar chart for any Deye-sourced metric. Mirrors ConsumptionBarChart's
+ * styling but lets the caller name the series, pick a colour, and choose how
+ * values are formatted — SOC is a percentage, the rest are energy.
+ */
+export function MetricBarChart({
+  data,
+  color = "#ea580c",
+  unit = "kWh",
+  name = "Value",
+  decimals = 2,
+  domain,
+}: {
+  data: Point[];
+  color?: string;
+  unit?: string;
+  name?: string;
+  decimals?: number;
+  domain?: [number, number];
+}) {
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
+          <XAxis dataKey="label" tick={axis} interval="preserveStartEnd" minTickGap={16} />
+          <YAxis tick={axis} domain={domain} />
+          <Tooltip
+            formatter={(v: number) => [`${v.toFixed(decimals)} ${unit}`, name]}
+            contentStyle={{ fontSize: 12, borderRadius: 8 }}
+          />
+          <Bar dataKey="kwh" fill={color} radius={[3, 3, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** MetricBarChart plus the hourly/daily/weekly/monthly segmented control. */
+export function MetricExplorer({
+  series,
+  color,
+  unit,
+  name,
+  decimals,
+  domain,
+  defaultGrain = "day",
+}: {
+  series: UsageSeries;
+  color?: string;
+  unit?: string;
+  name?: string;
+  decimals?: number;
+  domain?: [number, number];
+  defaultGrain?: keyof UsageSeries;
+}) {
+  const [grain, setGrain] = useState<keyof UsageSeries>(defaultGrain);
+  return (
+    <div>
+      <GrainPicker grain={grain} onChange={setGrain} />
+      <MetricBarChart
+        data={series[grain]}
+        color={color}
+        unit={unit}
+        name={name}
+        decimals={decimals}
+        domain={domain}
+      />
     </div>
   );
 }
@@ -157,6 +241,59 @@ export function SolarShareDonut({ solar, grid }: { solar: number; grid: number }
           <Legend wrapperStyle={{ fontSize: 12 }} />
         </PieChart>
       </ResponsiveContainer>
+    </div>
+  );
+}
+
+export interface Split {
+  solar: number;
+  grid: number;
+}
+
+export interface SplitSeries {
+  hour: Split;
+  day: Split;
+  week: Split;
+  month: Split;
+}
+
+/** Wording for the caption under each grain — "in the last …". */
+const SPLIT_PERIOD: Record<keyof SplitSeries, string> = {
+  hour: "in the last hour",
+  day: "in the last 24 hours",
+  week: "in the last 7 days",
+  month: "in the last 30 days",
+};
+
+/**
+ * Solar-vs-grid donut with its own interval picker. Defaults to monthly: over
+ * an hour the split swings wildly (100% grid at night), so the longer window is
+ * the more meaningful headline.
+ */
+export function SolarShareExplorer({ series }: { series: SplitSeries }) {
+  const [grain, setGrain] = useState<keyof SplitSeries>("month");
+  const { solar, grid } = series[grain];
+  const total = solar + grid;
+  const pct = total > 0 ? Math.round((solar / total) * 100) : 0;
+
+  return (
+    <div>
+      <GrainPicker grain={grain} onChange={setGrain} />
+      {total > 0 ? (
+        <>
+          <SolarShareDonut solar={solar} grid={grid} />
+          <p className="mt-2 text-center text-xs text-ink-500">
+            {pct}% of your electricity came from solar {SPLIT_PERIOD[grain]} — {solar.toFixed(1)} kWh
+            you did not buy from the grid.
+          </p>
+        </>
+      ) : (
+        <div className="flex h-56 items-center justify-center">
+          <p className="text-center text-sm text-ink-400">
+            No usage recorded {SPLIT_PERIOD[grain]}.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

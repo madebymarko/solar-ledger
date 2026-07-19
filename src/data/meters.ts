@@ -15,6 +15,9 @@ export const meters: Meter[] = [
   // Stale feed — stopped reporting ~3 days ago (drives a feed-fault alert, FR-DI-05).
   { id: "M-1007", serial: "DDS666-1007", unit: "Unit 4A", propertyId: "prop-1", source: "meter", status: "stale", lastReadingAt: iso(daysAgo(3.1)), installDate: "2025-02-15" },
   { id: "M-1008", serial: "DDS666-1008", unit: "Unit 4B", propertyId: "prop-1", source: "meter", status: "reporting", lastReadingAt: iso(hoursAgo(0.5)), installDate: "2025-02-15" },
+  // Live Deye Cloud feed (Unit 5A). Kept as source "meter" so it still appears in
+  // subMeters and every owner-side roll-up; the live binding lives in the Deye config.
+  { id: "M-1009", serial: "DEYE-SUN-5K-SG04LP1", unit: "Unit 5A", propertyId: "prop-1", source: "meter", status: "reporting", lastReadingAt: iso(hoursAgo(0.1)), installDate: "2026-01-15" },
   // Inverter feed (site-level generation).
   { id: "INV-01", serial: "SOLIS-S6-50K-01", unit: "Site Inverter", propertyId: "prop-1", source: "inverter", status: "reporting", lastReadingAt: iso(hoursAgo(0.1)), installDate: "2025-02-01" },
 ];

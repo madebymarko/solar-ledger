@@ -94,6 +94,8 @@ const readingsByMeter: Record<string, Reading[]> = {};
 const siteLoadByHour = new Map<number, number>(); // hour epoch → kWh consumed across site
 
 for (const m of subMeters) {
+  // Meters with no seed profile are fed live (Deye Cloud) — nothing to generate.
+  if (!profiles[m.id]) continue;
   const r = buildReadingsForMeter(m.id);
   readingsByMeter[m.id] = r;
   for (let i = 1; i < r.length; i++) {
