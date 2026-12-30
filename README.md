@@ -1,96 +1,92 @@
-# Solar Ledger — Prototype
+# Solar Ledger
 
-A working **web prototype** of the *Solar Monitoring, Sub-Metering & Tenant Billing Platform*
-described in the SRS (`SRS_Solar_Metering_Billing_Platform_v2.pdf`). It demonstrates the three
-user experiences from the spec — **Owner/Admin**, **Tenant**, and **System Operator** — over a
-single multi-unit property ("Borrowdale Mews", Harare) with rich seeded demo data.
+[![CI](https://github.com/madebymarko/solar-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/madebymarko/solar-ledger/actions/workflows/ci.yml)
 
-> ⚠️ **Prototype, not production.** All data is mock and held in memory. There is no real
-> ingestion, no real database, no real payments, and authentication is a simple demo cookie with
-> plaintext demo passwords. It exists to illustrate the platform's functionality and UX.
+**[Live demo](https://solar-ledger1.vercel.app)** · sign in as `owner@solarledger.test` with `demo1234`
 
-## Tech stack
+A prototype for billing tenants in a building that shares solar power. It turns sub-meter readings into
+invoices under flat, time-of-use or stepped tariffs, and gives the owner, each tenant and the system operator
+their own portal.
 
-Chosen for a frictionless GitHub → Vercel deploy:
+> [!NOTE]
+> This is a prototype. Its data is generated and held in memory, so changes disappear on reload. There is no
+> database and no real payment. One tenant can optionally read a real Deye inverter.
 
-- **Next.js 15 (App Router) + React 19 + TypeScript** — single deployable, first-class on Vercel.
-- **Tailwind CSS** — responsive, low-bandwidth-friendly UI.
-- **Recharts** — usage and generation charts.
-- **lucide-react** — icons.
-- **Data layer:** deterministic TypeScript seed modules in `src/data/` with pure
-  aggregation/billing helpers in `src/lib/`. **No external database or env vars** — it clones and
-  deploys with zero configuration.
+![Owner dashboard with consumption and solar generation charts](docs/screenshots/owner.png)
 
-> The SRS's production architecture (Django/DRF + PostgreSQL/TimescaleDB + Celery/Redis) is the
-> right target for the real system, but is unsuitable for a Vercel-hosted prototype. The data model,
-> aggregation and billing logic here mirror that design so it can be ported later.
+## What it does
 
-## Demo logins
+- **Owner:** revenue, arrears, tenants, tariffs with retained history, billing runs, printable invoices, USD and ZWG.
+- **Tenant:** running charges, usage by hour, day, week or month, solar share, invoices. Tenants see only their own data.
+- **Operator:** meter feed status, ingestion log and quarantined readings, with no billing actions.
+- **Awkward cases included on purpose:** a meter that stopped reporting, one that was reset, and a suspended tenant.
 
-All accounts share the password **`demo1234`**. On the login page, **click any account card to
-auto-fill the credentials**, then press *Sign in* (or use the arrow on a card to sign in directly).
+| Billing | Tariffs |
+|---|---|
+| ![Invoice list](docs/screenshots/billing.png) | ![Three tariff types](docs/screenshots/tariffs.png) |
 
-| Role | Email |
-|------|-------|
-| Owner / Admin | `owner@solarledger.test` |
-| System Operator | `ops@solarledger.test` |
-| Tenant — Unit 1A | `tendai@solarledger.test` |
-| Tenant — Unit 1B (ToU tariff) | `chipo@solarledger.test` |
-| Tenant — Unit 2A (stepped tariff) | `farai@solarledger.test` |
-| Tenant — Unit 2B (meter reset) | `rudo@solarledger.test` |
-| Tenant — Unit 3A | `tatenda@solarledger.test` |
-| Tenant — Unit 3B (heavy user) | `nyasha@solarledger.test` |
-| Tenant — Unit 4A (stale feed) | `kuda@solarledger.test` |
-| Tenant — Unit 4B (suspended) | `anesu@solarledger.test` |
+## How it works
 
-## What's demonstrated
+```mermaid
+flowchart LR
+  S[Seeded readings<br/>src/data] --> A[aggregation.ts]
+  D[Deye Cloud API<br/>optional] --> M[deye/mapper.ts]
+  A --> B[billing.ts<br/>flat, time-of-use, stepped]
+  A --> P[Owner and operator portals]
+  B --> P
+  A --> T[Tenant portal]
+  B --> T
+  M --> T
+```
 
-**Owner / Admin portal** — property dashboard (revenue, arrears, consumption, generation);
-per-tenant detail with usage charts and solar share; tenant CRUD + meter/tariff assignment;
-tariff management (flat / time-of-use / stepped) with retained history and multi-currency
-(USD ⇄ ZWG toggle); billing console (on-demand run preview, invoice statuses, record payment);
-printable PDF invoices; solar & inverter monitoring; data-feed health; notifications; audit log.
+TypeScript · Next.js 15 · React 19 · Tailwind CSS · Recharts · Vitest
 
-**Tenant app** — home with month-to-date running charges, today's usage and live power; usage
-history at hourly/daily/weekly/monthly resolution; solar-vs-grid share; invoices & printable PDFs;
-payment history; current tariff; notifications. Tenants only ever see their own data.
+```
+src/app/         /login, /owner, /tenant, /operator and the auth API
+src/components/  portal shell, charts, invoice document
+src/data/        generated demo data
+src/lib/         billing, aggregation, session, Deye client
+tests/           billing and session tests
+```
 
-**System Operator** — feed status, ingestion log (accepted/duplicate/quarantined/backfilled),
-quarantine review, stale-feed alerts. No billing actions (read-only role).
+A production version would need PostgreSQL or TimescaleDB, background jobs for ingestion, and real
+accounts. The billing and aggregation functions are kept free of I/O so they can move across.
 
-The seed data deliberately includes a **stale meter** (Unit 4A), a **meter reset/rollover**
-(Unit 2B, handled as an auditable non-negative adjustment), a **suspended tenant** (Unit 4B), and
-a mix of invoice statuses (paid / partially paid / overdue / issued) to exercise the edge cases in
-the SRS.
+## Run it locally
 
-## Run locally
+You need Node.js 24. No configuration is required.
 
 ```bash
-npm install
+git clone https://github.com/madebymarko/solar-ledger.git
+cd solar-ledger
+npm ci
 npm run dev      # http://localhost:3000
 ```
 
+Every demo account uses `demo1234`, and the login page fills them in for you:
+
+| Role | Email |
+|---|---|
+| Owner | `owner@solarledger.test` |
+| Operator | `ops@solarledger.test` |
+| Tenant, time-of-use tariff | `chipo@solarledger.test` |
+| Tenant, stepped tariff | `farai@solarledger.test` |
+| Tenant, meter reset | `rudo@solarledger.test` |
+| Tenant, stale feed | `kuda@solarledger.test` |
+
+Set `SESSION_SECRET` on any deployment that matters. It signs the login cookie; without it the app uses a
+public demo key.
+
+## Tests
+
 ```bash
-npm run build    # production build
-npm start        # serve the production build
+npm run typecheck
+npm test
+npm run build
 ```
 
-## Deploy to Vercel
-
-1. Push this folder to a GitHub repository.
-2. In Vercel, **New Project → import the repo**. Framework preset auto-detects **Next.js**.
-3. No environment variables or database setup required — click **Deploy**.
-
-## Project structure
-
-```
-src/
-  app/                 routes: /login, /owner/*, /tenant/*, /operator/*, /api/auth/*
-  components/          shared UI (PortalShell, charts, InvoiceDocument, StatCard, …)
-  data/                seeded mock data (users, tenants, meters, readings generator, invoices, …)
-  lib/                 types, session/auth, aggregation, billing, metrics, formatting
-  middleware.ts        protects the portal routes
-```
+Tests check the three tariff calculations, that a reset meter never produces negative usage, and that an edited
+login cookie is refused.
 
 ## Deye Cloud integration (live tenant)
 
@@ -144,14 +140,22 @@ The solar-vs-grid split (`consumptionValue − purchaseValue`) was cross-checked
 - **Battery SOC history** is only available from the power endpoint, which is capped here at 30
   days. The monthly SOC view therefore covers recent months only.
 - **Owner-side pages and billing still read seed data**, so Simon shows 0 kWh in owner roll-ups
-  and his invoices contain only the fixed monthly charge. Those code paths are synchronous;
+  and the invoices contain only the fixed monthly charge. Those code paths are synchronous;
   making them live requires converting them to async.
 - Deye serves stale previous-day buckets for up to ~2h after local midnight. `dropStaleTail()`
   in `src/lib/deye/mapper.ts` guards against double-counting.
 
-## Notes & caveats
+> [!CAUTION]
+> The demo logins are public. If you set Deye credentials on a public deployment, anyone can see that
+> site's energy use.
 
-- Demo state (recording a payment, editing a tariff, adding a tenant) updates the UI but is
-  **in-memory only** and resets on reload — there is no persistence layer.
-- A fixed reference "now" (16 June 2026) anchors the seeded time-series so charts always line up.
-- Reflects the SRS scope boundary: no hardware/ingestion, no fund settlement, no prepaid/STS.
+## Other limits
+
+- Demo passwords are stored in plain text in `src/data/`. Real accounts need hashing and a user store.
+- "Now" is fixed at 16 June 2026 so that the generated data always lines up.
+
+## Contributing and licence
+
+Please open an issue and wait for a reply before starting work: see [CONTRIBUTING.md](CONTRIBUTING.md).
+The code is source-available under [PolyForm Noncommercial 1.0.0](LICENSE.md). Commercial use needs my
+written agreement.
