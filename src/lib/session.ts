@@ -1,6 +1,8 @@
+import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE } from "./constants";
+import { readSession } from "./session-token";
 import { getUser } from "@/data/users";
 import { Role, User } from "./types";
 
@@ -17,7 +19,7 @@ export function homePathForRole(role: Role): string {
 
 export async function getSessionUser(): Promise<User | null> {
   const store = await cookies();
-  const id = store.get(SESSION_COOKIE)?.value;
+  const id = readSession(store.get(SESSION_COOKIE)?.value);
   if (!id) return null;
   return getUser(id) ?? null;
 }

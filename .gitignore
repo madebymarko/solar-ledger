@@ -37,3 +37,6 @@ srs.txt
 *.ogg
 
 .vercel
+
+# Local link to private notes
+CHEATSHEET.md
