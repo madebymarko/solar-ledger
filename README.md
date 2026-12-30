@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/madebymarko/solar-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/madebymarko/solar-ledger/actions/workflows/ci.yml)
 
+**[Live demo](https://solar-ledger1.vercel.app)** · sign in as `owner@solarledger.test` with `demo1234`
+
 A prototype for billing tenants in a building that shares solar power. It turns sub-meter readings into
 invoices under flat, time-of-use or stepped tariffs, and gives the owner, each tenant and the system operator
 their own portal.
@@ -149,7 +151,6 @@ The solar-vs-grid split (`consumptionValue − purchaseValue`) was cross-checked
 
 ## Other limits
 
-- There is no public demo of this version at the moment.
 - Demo passwords are stored in plain text in `src/data/`. Real accounts need hashing and a user store.
 - "Now" is fixed at 16 June 2026 so that the generated data always lines up.
 
